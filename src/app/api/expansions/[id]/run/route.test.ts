@@ -68,7 +68,7 @@ async function getMocks() {
 describe("POST /api/expansions/:id/run", () => {
   beforeEach(async () => {
     vi.resetModules();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     const { getUserIdFromSessionMock } = await getMocks();
     getUserIdFromSessionMock.mockResolvedValue("user-1");
   });
@@ -108,8 +108,6 @@ describe("POST /api/expansions/:id/run", () => {
     const { POST } = await import("./route");
     const req = new NextRequest("http://localhost/api/expansions/exp-1/run", {
       method: "POST",
-      body: "{}",
-      headers: { "Content-Type": "application/json" },
     });
 
     const res = await POST(req, { params: Promise.resolve({ id: "exp-1" }) });
@@ -167,6 +165,58 @@ describe("POST /api/expansions/:id/run", () => {
     expect(res.status).toBe(500);
     expect(json.error).toBe("Image generation failed");
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["{", "[]"])("returns 400 for invalid request body %s", async (body) => {
+    const { prismaMock, getImageGenProviderMock } = await getMocks();
+    const { POST } = await import("./route");
+    const req = new NextRequest("http://localhost/api/expansions/exp-1/run", {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/json" },
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: "exp-1" }) });
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.expansion.findUnique).not.toHaveBeenCalled();
+    expect(getImageGenProviderMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the expansion does not exist", async () => {
+    const { prismaMock, getImageGenProviderMock } = await getMocks();
+    prismaMock.expansion.findUnique.mockResolvedValue(null);
+    const { POST } = await import("./route");
+    const req = new NextRequest("http://localhost/api/expansions/exp-1/run", {
+      method: "POST",
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: "exp-1" }) });
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Expansion not found" });
+    expect(prismaMock.tile.findUnique).not.toHaveBeenCalled();
+    expect(getImageGenProviderMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the source tile does not exist", async () => {
+    const { prismaMock, getImageGenProviderMock } = await getMocks();
+    prismaMock.expansion.findUnique.mockResolvedValue({
+      createdByUserId: "user-1",
+      fromTileId: "tile-1",
+    });
+    prismaMock.tile.findUnique.mockResolvedValue(null);
+    const { POST } = await import("./route");
+    const req = new NextRequest("http://localhost/api/expansions/exp-1/run", {
+      method: "POST",
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ id: "exp-1" }) });
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Source tile not found" });
+    expect(prismaMock.expansion.updateMany).not.toHaveBeenCalled();
+    expect(getImageGenProviderMock).not.toHaveBeenCalled();
   });
 
   it("returns 403 when user is neither expansion creator nor room owner", async () => {
