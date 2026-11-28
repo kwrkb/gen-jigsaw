@@ -27,7 +27,13 @@ export async function POST(
   const userId = await getUserIdFromSession(req);
   if (!userId) return unauthorized("Login required");
 
-  const body = await req.json().catch(() => null);
+  let body: unknown;
+  try {
+    const rawBody = await req.text();
+    body = rawBody === "" ? null : JSON.parse(rawBody);
+  } catch {
+    return badRequest("Invalid JSON body");
+  }
   const parsed = RunExpansionSchema.safeParse(body);
   if (!parsed.success) return badRequest(parsed.error.message);
 
