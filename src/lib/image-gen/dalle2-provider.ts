@@ -4,7 +4,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { getStorageProvider } from "@/lib/storage";
 import OpenAI from "openai";
 import { toFile } from "openai/uploads";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 import type { Direction } from "@/types";
 import type { GenerateInput, GenerateInitialInput, GenerateOutput, ImageGenProvider } from "./provider";
 
@@ -179,7 +179,7 @@ async function composeReferenceCanvas(
   );
 
   // エッジストリップを抽出してキャンバスに配置
-  const compositeInputs: sharp.OverlayOptions[] = [];
+  const compositeInputs: OverlayOptions[] = [];
 
   // N: 隣接タイルの下端 128px → キャンバス上端
   if (loadedImages.N) {

@@ -54,6 +54,13 @@
 - `tsc --noEmit` が最速のフィードバック。型エラーとして破壊が即検出できる major（上記4件）は低リスク判定できる
 - **補足**（#37 との整合）: overrides で推移的脆弱性を凌ぐ場合はそれが優先。overrides で解決できない場合や、型エラーで安全に検出できる場合は major 更新も積極的に検討する
 
+## 依存パッケージ更新 (2026-10-24)
+
+### npm audit fix が prisma CLI を client より古い版へ下げる結果は採用しない
+- **却下した案**: `npm audit fix` の結果をそのまま受け入れる（推移的依存 `deepmerge-ts`<8 の脆弱性を避けるため、prisma CLI だけを 6.19.3 → 6.12.0 に下げ、`@prisma/client` 6.19.3 と版がずれる）
+- **決め手**: `npm ls` で CLI 6.12.0 / client 6.19.3 の不一致を観測。CLI を `^6.19.3` に固定し `overrides.@prisma/config.deepmerge-ts` を `^8.0.2` にした状態で `prisma validate`・`prisma generate`・`tsc --noEmit`・`npm test`・`npm run build` がすべて成功し、`npm audit` 0 件
+- **覆す条件**: `@prisma/config` が deepmerge-ts 8 以降に依存する版を出したら override 行を削除する。override 下で prisma CLI の設定読み込みが壊れたら override を外し、脆弱性（開発時のみの CLI）を受容する
+
 ## 2026-11-28: 画像生成の実行 API で空のボディと壊れた JSON を区別する
 
 - 却下した案: #35 の指摘に合わせてリクエストボディの検証を削除する。
